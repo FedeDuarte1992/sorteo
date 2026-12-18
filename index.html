@@ -186,6 +186,37 @@
             <div id="results-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- Se genera dinámicamente -->
             </div>
+
+            <!-- NUEVA SECCIÓN: Lista en formato TXT para compartir fácilmente -->
+            <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4 border border-slate-700/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-file-lines text-emerald-400"></i>
+                            <span>Lista en formato TXT</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            Texto plano listo para copiar o descargar y compartir fácilmente.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-copiar-txt" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer">
+                            <i class="fa-regular fa-copy text-emerald-400"></i>
+                            <span>Copiar texto</span>
+                        </button>
+                        <button id="btn-descargar-txt" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Descargar .txt</span>
+                        </button>
+                    </div>
+                </div>
+                <textarea 
+                    id="txt-output" 
+                    readonly 
+                    rows="11"
+                    class="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-4 font-mono text-xs sm:text-sm text-emerald-100/90 leading-relaxed focus:outline-none focus:border-emerald-500/50 resize-y"
+                ></textarea>
+            </div>
         </section>
 
         <!-- Sección de Reglas, Regaladores y Posibilidades -->
@@ -293,25 +324,17 @@
         // ============================================================
         // 3. ALGORITMO DE SORTEO CON BACKTRACKING (100% VÁLIDO)
         // ============================================================
-        /**
-         * Asigna exactamente 2 destinatarios distintos a cada regalador
-         * respetando todas las restricciones.
-         * Ordena por los más restringidos primero (heurística MRV) para
-         * garantizar velocidad instantánea y éxito absoluto.
-         */
         function ejecutarSorteo() {
-            // Creamos una copia de regaladores ordenados por cantidad de restricciones (descendente)
             const orden = [...REGALADORES].sort((a, b) => b.restricciones.length - a.restricciones.length);
-            const asignaciones = {}; // { regaladorId: [dest1, dest2] }
+            const asignaciones = {};
             const disponibles = new Set(DESTINATARIOS);
 
             function backtrack(index) {
                 if (index === orden.length) {
-                    return true; // Todos asignados correctamente
+                    return true;
                 }
 
                 const regalador = orden[index];
-                // Filtramos destinatarios disponibles que NO estén en las restricciones del regalador
                 const candidatos = shuffle(
                     Array.from(disponibles).filter(d => !regalador.restricciones.includes(d))
                 );
@@ -320,7 +343,6 @@
                     return false;
                 }
 
-                // Probamos pares aleatorios de candidatos
                 for (let i = 0; i < candidatos.length; i++) {
                     const primero = candidatos[i];
                     disponibles.delete(primero);
@@ -334,29 +356,37 @@
                             return true;
                         }
 
-                        // Revertir segundo
                         disponibles.add(segundo);
                         delete asignaciones[regalador.id];
                     }
 
-                    // Revertir primero
                     disponibles.add(primero);
                 }
 
                 return false;
             }
 
-            // Ejecutar backtracking (con un pequeño fallback de reintento por si acaso)
             const exito = backtrack(0);
             if (!exito) {
                 throw new Error('No se encontró una combinación válida con las restricciones actuales.');
             }
 
-            // Retornar en el orden original de los regaladores
             return REGALADORES.map(r => ({
                 ...r,
                 regalos: asignaciones[r.id]
             }));
+        }
+
+        // Genera el texto plano en formato TXT
+        function generarTextoPlano(resultado) {
+            let txt = 'SORTEO DE REGALOS - AMIGO INVISIBLE\n';
+            txt += '====================================\n\n';
+            resultado.forEach(item => {
+                txt += `- ${item.nombre}: ${item.regalos[0]} y ${item.regalos[1]}\n`;
+            });
+            txt += '\n====================================\n';
+            txt += 'Verificado: todas las restricciones respetadas.';
+            return txt;
         }
 
         // ============================================================
@@ -436,6 +466,7 @@
         function renderizarResultados(resultado) {
             const section = document.getElementById('results-section');
             const grid = document.getElementById('results-grid');
+            const txtOutput = document.getElementById('txt-output');
 
             section.classList.remove('hidden');
             grid.innerHTML = '';
@@ -469,6 +500,9 @@
                 grid.appendChild(card);
             });
 
+            // Actualizar cuadro de texto TXT
+            txtOutput.value = generarTextoPlano(resultado);
+
             // Desplazar suavemente hacia los resultados
             setTimeout(() => {
                 section.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -484,7 +518,6 @@
             const btnText = document.getElementById('btn-sortear-text');
             const subtitle = document.getElementById('status-subtitle');
 
-            // Estado de carga animado
             btn.disabled = true;
             btn.classList.add('opacity-80', 'cursor-wait');
             btnIcon.className = 'fa-solid fa-spinner fa-spin';
@@ -511,16 +544,7 @@
             }, 650);
         }
 
-        function copiarResultadosWhatsApp() {
-            if (!ultimoResultado) return;
-
-            let texto = '🎁 *SORTEO DE REGALOS* 🎄\n\n';
-            ultimoResultado.forEach(item => {
-                texto += `• *${item.nombre}:* ${item.regalos[0]} y ${item.regalos[1]}\n`;
-            });
-            texto += '\n✅ _Todas las restricciones fueron respetadas._';
-
-            // Copiado seguro compatible con iFrames (document.execCommand)
+        function copiarTexto(texto, mensajeExito) {
             const textarea = document.createElement('textarea');
             textarea.value = texto;
             textarea.style.position = 'fixed';
@@ -530,12 +554,47 @@
 
             try {
                 document.execCommand('copy');
-                showToast('¡Resultados copiados para pegar en WhatsApp!');
+                showToast(mensajeExito);
             } catch (err) {
                 showToast('No se pudo copiar automáticamente.', 'error');
             } finally {
                 document.body.removeChild(textarea);
             }
+        }
+
+        function copiarResultadosWhatsApp() {
+            if (!ultimoResultado) return;
+
+            let texto = '🎁 *SORTEO DE REGALOS* 🎄\n\n';
+            ultimoResultado.forEach(item => {
+                texto += `• *${item.nombre}:* ${item.regalos[0]} y ${item.regalos[1]}\n`;
+            });
+            texto += '\n✅ _Todas las restricciones fueron respetadas._';
+
+            copiarTexto(texto, '¡Resultados copiados para pegar en WhatsApp!');
+        }
+
+        function copiarListaTxt() {
+            const txtOutput = document.getElementById('txt-output');
+            if (!txtOutput.value) return;
+            copiarTexto(txtOutput.value, '¡Lista en formato TXT copiada!');
+        }
+
+        function descargarListaTxt() {
+            const txtOutput = document.getElementById('txt-output');
+            if (!txtOutput.value) return;
+
+            const blob = new Blob([txtOutput.value], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = 'sorteo_regalos.txt';
+            document.body.appendChild(enlace);
+            enlace.click();
+            document.body.removeChild(enlace);
+            URL.revokeObjectURL(url);
+
+            showToast('¡Archivo sorteo_regalos.txt descargado!');
         }
 
         function togglePosibles() {
@@ -564,6 +623,8 @@
             document.getElementById('btn-sortear').addEventListener('click', dispararSorteo);
             document.getElementById('btn-resortear').addEventListener('click', dispararSorteo);
             document.getElementById('btn-copiar').addEventListener('click', copiarResultadosWhatsApp);
+            document.getElementById('btn-copiar-txt').addEventListener('click', copiarListaTxt);
+            document.getElementById('btn-descargar-txt').addEventListener('click', descargarListaTxt);
             document.getElementById('btn-toggle-allowed').addEventListener('click', togglePosibles);
         });
     </script>
